@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Inventory Management System</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f4f4;
+            padding: 30px;
+        }
+        h1 {
+            text-align: center;
+            color: #2563eb;
+        }
+        .container {
+            width: 80%;
+            margin: auto;
+        }
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0px 0px 10px rgba(0,0,0,0.1);
+        }
+        input, select {
+            width: 100%;
+            padding: 10px;
+            margin: 10px 0;
+            box-sizing: border-box;
+        }
+        button {
+            background: #2563eb;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            cursor: pointer;
+            border-radius: 5px;
+        }
+        button:hover {
+            background: #1d4ed8;
+        }
+        .btn-delete {
+            background: #dc2626;
+            padding: 6px 14px;
+        }
+        .btn-delete:hover {
+            background: #b91c1c;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th {
+            background: #2563eb;
+            color: white;
+            padding: 10px;
+        }
+        td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: center;
+        }
+        #message {
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 10px;
+            display: none;
+        }
+        .success { background: #d1fae5; color: #065f46; }
+        .error   { background: #fee2e2; color: #991b1b; }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <h1>📦 Inventory Management System</h1>
+
+    <!-- Add Product Form -->
+    <div class="card">
+        <h2>Add Product</h2>
+
+        <select id="category">
+            <option value="">-- Select Category --</option>
+            <option>Electronics</option>
+            <option>Groceries</option>
+            <option>Clothing</option>
+            <option>Furniture</option>
+        </select>
+
+        <input type="text"   id="name"     placeholder="Product Name">
+        <input type="number" id="quantity" placeholder="Quantity" min="0">
+        <input type="number" id="price"    placeholder="Price" min="0" step="0.01">
+
+        <button onclick="addProduct()">Add Product</button>
+
+        <div id="message"></div>
+    </div>
+
+    <!-- Products Table -->
+    <div class="card">
+        <h2>Product Inventory</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Category</th>
+                    <th>Name</th>
+                    <th>Quantity</th>
+                    <th>Price (₹)</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="productsTable"></tbody>
+        </table>
+    </div>
+
+</div>
+
+<script>
+
+    function showMessage(text, type) {
+        const msg = document.getElementById("message");
+        msg.textContent = text;
+        msg.className = type;
+        msg.style.display = "block";
+        setTimeout(() => msg.style.display = "none", 3000);
+    }
+
+    async function loadProducts() {
+        const response = await fetch("/products");
+        const data = await response.json();
+        const table = document.getElementById("productsTable");
+        table.innerHTML = "";
+
+        if (data.length === 0) {
+            table.innerHTML = `<tr><td colspan="6" style="color:#888">No products found. Add one above.</td></tr>`;
+            return;
+        }
+
+        data.forEach(product => {
+            table.innerHTML += `
+            <tr>
+                <td>${product.id}</td>
+                <td>${product.category}</td>
+                <td>${product.name}</td>
+                <td>${product.quantity}</td>
+                <td>₹${product.price.toLocaleString()}</td>
+                <td>
+                    <button class="btn-delete" onclick="deleteProduct(${product.id}, '${product.name}')">Delete</button>
+                </td>
+            </tr>`;
+        });
+    }
+
+    async function addProduct() {
+        const category = document.getElementById("category").value;
+        const name     = document.getElementById("name").value.trim();
+        const quantity = Number(document.getElementById("quantity").value);
+        const price    = Number(document.getElementById("price").value);
+
+        // Basic validation
+        if (!category || !name || !quantity || !price) {
+            showMessage("❌ Please fill in all fields.", "error");
+            return;
+        }
+
+        const product = { category, name, quantity, price };
+
+        const response = await fetch("/products", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(product)
+        });
+
+        if (response.ok) {
+            showMessage("✅ Product added successfully!", "success");
+            // Clear form
+            document.getElementById("category").value = "";
+            document.getElementById("name").value     = "";
+            document.getElementById("quantity").value = "";
+            document.getElementById("price").value    = "";
+            loadProducts();
+        } else {
+            showMessage("❌ Failed to add product.", "error");
+        }
+    }
+
+    async function deleteProduct(id, name) {
+        if (!confirm(`Delete "${name}"?`)) return;
+
+        const response = await fetch(`/products/${id}`, { method: "DELETE" });
+
+        if (response.ok) {
+            showMessage(`✅ "${name}" deleted.`, "success");
+            loadProducts();
+        } else {
+            showMessage("❌ Failed to delete product.", "error");
+        }
+    }
+
+    loadProducts();
+
+</script>
+</body>
+</html>
